@@ -43,7 +43,10 @@ class GameModelStepTest(unittest.TestCase):
         head = self.model.snake.head
         dx, dy = self.model.snake.direction
         food_cell = (head[0] + dx, head[1] + dy)
-        with patch("game.mechanics.Food.spawn", return_value=food_cell):
+        # Патчим random.choice (а не сам Food.spawn), чтобы реальный
+        # код spawn() сам выставил self._position — иначе Mock просто
+        # подменяет метод и не трогает внутреннее состояние объекта.
+        with patch("game.food.random.choice", return_value=food_cell):
             self.model.food.spawn(self.model.cols, self.model.rows, self.model.snake.body)
         length_before = len(self.model.snake)
         self.model.step()
@@ -69,14 +72,25 @@ class GameModelStepTest(unittest.TestCase):
                 self.assertEqual(status, "lost")
 
     def test_step_self_collision(self):
+        # Тело длиной 3 физически не может столкнуться само с собой —
+        # хвост всегда освобождает клетку раньше, чем голова до неё
+        # дойдёт. Сначала растим змейку до длины 7 (еда на каждом
+        # шаге через патч random.choice), затем делаем манёвр,
+        # который гарантированно приводит голову в клетку тела.
+        with patch(
+            "game.food.random.choice",
+            side_effect=lambda candidates: self.model.snake.next_head(),
+        ):
+            for _ in range(4):
+                self.model.food.spawn(self.model.cols, self.model.rows, self.model.snake.body)
+                self.model.step()
+        self.assertEqual(len(self.model.snake), 7)
+
         with patch("game.mechanics.Food.spawn", return_value=None):
-            self.model.change_direction((0, 1))
-            self.model.step()
-            self.model.change_direction((-1, 0))
-            self.model.step()
-            self.model.change_direction((0, -1))
-            status = self.model.step()
-            self.assertEqual(status, "lost")
+            for direction in ((0, 1), (-1, 0), (0, -1)):
+                self.model.change_direction(direction)
+                status = self.model.step()
+        self.assertEqual(status, "lost")
 
     def test_step_frozen_after_terminal_status(self):
         with patch("game.mechanics.Food.spawn", return_value=None):
@@ -106,16 +120,27 @@ class GameModelStepTest(unittest.TestCase):
                 status = model.step()
         self.assertEqual(status, "running")
 
-    @unittest.skip(
-        "Нужен реальный game/mechanics.py: без него нельзя безопасно "
-        "довести змейку до полного заполнения минимального поля 6x4 "
-        "без риска написать тест под выдуманную, а не настоящую логику."
-    )
     def test_step_win_condition(self):
-        # Доработать после появления game/mechanics.py: довести
-        # змейку реальными шагами до заполнения всего поля 6x4 и
-        # проверить model.status == 'won'.
-        pass
+        # Гамильтонов путь по полю 6x4 (найден перебором с учётом
+        # стартового тела [(3,2),(2,2),(1,2)]): змейка проходит все
+        # 24 клетки, съедая еду на каждом шаге, и заполняет поле.
+        model = GameModel(cols=6, rows=4)
+        directions = [
+            (1, 0), (1, 0), (0, 1), (-1, 0), (-1, 0), (-1, 0), (-1, 0),
+            (-1, 0), (0, -1), (0, -1), (1, 0), (1, 0), (1, 0), (1, 0),
+            (1, 0), (0, -1), (-1, 0), (-1, 0), (-1, 0), (-1, 0), (-1, 0),
+        ]
+        status = "running"
+        with patch(
+            "game.food.random.choice",
+            side_effect=lambda candidates: model.snake.next_head(),
+        ):
+            for direction in directions:
+                model.change_direction(direction)
+                model.food.spawn(model.cols, model.rows, model.snake.body)
+                status = model.step()
+        self.assertEqual(status, "won")
+        self.assertEqual(len(model.snake), model.cols * model.rows)
 
 
 if __name__ == "__main__":
