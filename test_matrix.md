@@ -77,29 +77,31 @@ main, game.application, game.interface) до появления реальных
 | 7 | main() вызывает GameApp.run через mock | test_main_calls_gameapp_run | patch('main.GameApp'), assert_called_once |
 | 8 | Импорт модуля не запускает игру | test_import_has_no_side_effects | импорт в setUp без исключений/запуска окна |
 
-## game.application.GameApp (частично — ждём game/application.py)
+## game.application.GameApp (test_application.py, реальный код проверен)
 
 | № | Требование | Тест | Проверка |
 |---|---|---|---|
-| 1 | Конструктор не открывает окно/не читает файлы, state='menu' | test_init_does_not_open_window_or_read_files | assertEqual(state,'menu') |
-| 2 | start_game() только из menu/game_over/victory | test_start_game_allowed_states | subTest, assertEqual(model.status,'running') |
-| 3 | update(dt<0) → ValueError | test_update_negative_dt_raises | assertRaises(ValueError) |
-| 4 | Пауза не копит время | test_pause_does_not_accumulate_time | assertEqual(шаги отсутствуют) |
-| 5 | Ровно одна запись в storage при переходе в терминальный статус | test_terminal_status_saves_exactly_once | call_count==1 (mock save_result) |
-| 6 | quit при активной партии сохраняет результат | test_quit_during_active_game_saves | assert save_result вызван с outcome='quit' |
-| 7 | quit из меню не сохраняет | test_quit_from_menu_does_not_save | save_result.assert_not_called() |
-| 8 | Рекорд обновляется после успешной записи | test_best_score_updates_after_save | assertEqual |
+| 1 | Конструктор не открывает окно/не читает файлы, state='menu' | test_init_does_not_open_window_or_read_files | assertEqual, assertFalse(exists) |
+| 2 | Enter запускает из menu/game_over/victory, игнорируется в playing/paused | test_start_game_allowed_states, test_enter_ignored_while_playing_and_paused | subTest, assert_not_called |
+| 3 | Рекорд читается при старте | test_start_game_reads_best_score | assertEqual |
+| 4 | Стрелки и WASD работают только в playing | test_direction_keys_mapping, test_direction_keys_ignored_outside_playing | assert_called_once_with / assert_not_called |
+| 5 | Esc: пауза/продолжение; из меню и экранов окончания — выход | test_escape_pauses_and_resumes, test_escape_exits_from_menu_and_end_screens | assertEqual, assertFalse |
+| 6 | update(dt<0) → ValueError | test_update_negative_dt_raises | assertRaises |
+| 7 | dt меньше/равно/больше интервала; скорости easy/normal/hard | test_dt_below_equal_and_above_interval, test_steps_per_second_depend_on_difficulty | call_count |
+| 8 | Пауза не копит время | test_no_steps_while_paused, test_pause_does_not_accumulate_time | assert_not_called |
+| 9 | Ровно одна запись при lost/won | test_lost_saves_exactly_once, test_won_saves_and_switches_to_victory | assertEqual(len==1) |
+| 10 | Закрытие окна/Q при активной партии пишет quit; из меню — нет | test_quit_while_playing_and_paused_saves_quit, test_q_in_paused_quits_and_saves, test_quit_from_menu_does_not_save | assertEqual, assertFalse(exists) |
+| 11 | Рекорд обновляется после успешной записи | test_best_score_updates_after_successful_save | assertEqual |
+| 12 | Ошибки чтения/записи показываются, повтор записи не идёт, файл не портится | test_save_error_is_shown_and_not_repeated, test_read_error_is_shown_and_corrupted_file_kept | call_count, assertEqual |
+| 13 | Интеграция модель+приложение+storage; smoke run() с QUIT | test_real_model_hits_wall_and_saves_record, test_run_smoke_quit_from_menu | assertEqual, quit.assert_called_once |
 
-**Заблокировано** до кода участника 3: конкретные имена внутренних
-атрибутов GameApp, порядок создания Renderer внутри run(). Как
-появится game/application.py — тесты уточняются, не раньше.
+## game.interface.Renderer (test_interface.py, реальный код проверен)
 
-## game.interface.Renderer (заблокировано)
-
-| № | Требование | Тест | Статус |
+| № | Требование | Тест | Проверка |
 |---|---|---|---|
-| 1 | draw() не меняет модель и не бросает исключений для всех state | test_draw_does_not_mutate_model_and_is_safe | можно писать по контракту сигнатур |
-| 2 | draw() с food=None, длинным именем, сообщением | test_draw_edge_cases_do_not_raise | можно писать сейчас |
-| 3 | Стабильные пиксели/геометрия по дизайну | — | **конфликт: нужен согласованный дизайн (цвета/отрисовка) от участника 3, иначе тест будет выдуман** |
+| 1 | draw() не меняет модель для всех state | test_draw_does_not_mutate_model_for_all_states | assertEqual, subTest |
+| 2 | Длинное имя, сообщение, еда None — без исключений | test_draw_edge_cases_do_not_raise, test_draw_without_food_does_not_raise | отсутствие исключений |
+| 3 | Голова/тело/еда в нужных пикселях (геометрия из config) | test_head_and_body_pixels, test_food_pixel | assertEqual(pixel, COLOR_*) |
+| 4 | Нет еды — нет пикселя еды; в меню поле не рисуется | test_no_food_pixel_when_food_is_none, test_menu_does_not_draw_field | assertEqual / assertNotEqual |
 
-Этот пункт — открытый вопрос к команде, не решаю его сам за участника 3.
+Визуальное качество проверяется вручную (см. docs/testing.rst).

@@ -111,10 +111,15 @@ class StorageErrorHandlingTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     storage.save_result(result, self.path)
 
-    @patch("pathlib.Path.write_text", side_effect=OSError("disk error"))
-    def test_save_access_error_via_mock_oserror(self, _mock_write_text):
+    @patch("game.storage.os.replace", side_effect=OSError("disk error"))
+    def test_save_access_error_via_mock_oserror(self, _mock_replace):
+        # storage пишет во временный файл и подменяет основной через
+        # os.replace — именно там имитируем ошибку доступа.
         with self.assertRaises(OSError):
             storage.save_result(self._make_result(), self.path)
+        self.assertFalse(self.path.exists())
+        leftovers = [p.name for p in Path(self.tmp_dir.name).glob("*.tmp")]
+        self.assertEqual(leftovers, [])
 
 
 if __name__ == "__main__":
