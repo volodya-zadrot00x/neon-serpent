@@ -105,3 +105,16 @@ main, game.application, game.interface) до появления реальных
 | 4 | Нет еды — нет пикселя еды; в меню поле не рисуется | test_no_food_pixel_when_food_is_none, test_menu_does_not_draw_field | assertEqual / assertNotEqual |
 
 Визуальное качество проверяется вручную (см. docs/testing.rst).
+
+## Дополнения после ревью (15.12.2026)
+
+| № | Требование | Тест | Проверка |
+|---|---|---|---|
+| 1 | Стартовая еда детерминирована (идемпотентность) | make_model() в test_mechanics.py | patch('game.food.random.choice') |
+| 2 | reset() после поражения возвращает начальное состояние | test_reset_starts_new_game_after_loss | assertEqual |
+| 3 | Каждая из 4 стен: голова остановилась у нужной границы | test_step_boundary_collision | subTest, assertEqual(coord, wall) |
+| 4 | Вход в освобождаемый хвост: цель шага == клетка хвоста | test_step_allows_entering_vacated_tail | assertEqual(next_head, body[-1]) |
+| 5 | D-1: start_game() игнорируется во время партии | test_start_game_ignored_while_playing_or_paused | expectedFailure до исправления |
+| 6 | D-2: нехешируемая difficulty -> ValueError | test_load_unhashable_difficulty_raises_value_error | expectedFailure до исправления |
+| 7 | Сообщение видно на экране окончания | test_message_is_visible_on_game_over | assertNotEqual(кадры) |
+| 8 | D-3: сообщение видно во время игры | test_message_is_visible_while_playing | expectedFailure до исправления |

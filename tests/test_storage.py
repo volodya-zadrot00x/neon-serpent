@@ -90,6 +90,16 @@ class StorageErrorHandlingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             storage.load_results(self.path)
 
+    # Дефект D-2 (game/storage.py): если в JSON difficulty - список, проверка
+    # "in SPEEDS" падает с TypeError (unhashable), а контракт требует
+    # ValueError. Убрать декоратор после исправления.
+    @unittest.expectedFailure
+    def test_load_unhashable_difficulty_raises_value_error(self):
+        record = self._make_result(difficulty=["normal"])
+        self.path.write_text(json.dumps([record]), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            storage.load_results(self.path)
+
     def test_save_does_not_overwrite_corrupted_file(self):
         corrupted_text = "{not valid json"
         self.path.write_text(corrupted_text, encoding="utf-8")

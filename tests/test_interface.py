@@ -74,6 +74,28 @@ class SafetyTest(RendererTestCase):
             self.draw("playing")
 
 
+class MessageTest(RendererTestCase):
+    def frame(self, state, message):
+        self.draw(state, message=message)
+        return pygame.image.tobytes(self.screen, "RGB")
+
+    def test_message_is_visible_on_game_over(self):
+        self.assertNotEqual(
+            self.frame("game_over", ""),
+            self.frame("game_over", "Ошибка сохранения результата"),
+        )
+
+    # Дефект D-3 (game/interface.py): сообщение рисуется только на экранах
+    # поверх поля, а ошибка чтения результатов появляется уже в состоянии
+    # playing и игроку не видна. Убрать декоратор после исправления.
+    @unittest.expectedFailure
+    def test_message_is_visible_while_playing(self):
+        self.assertNotEqual(
+            self.frame("playing", ""),
+            self.frame("playing", "Ошибка чтения результатов"),
+        )
+
+
 class GeometryTest(RendererTestCase):
     def test_head_and_body_pixels(self):
         self.draw("playing")
